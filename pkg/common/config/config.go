@@ -136,6 +136,7 @@ type API struct {
 		ListenIP         string `yaml:"listenIP"`
 		Ports            []int  `yaml:"ports"`
 		CompressionLevel int    `yaml:"compressionLevel"`
+		ObjectPublicURL  string `yaml:"objectPublicURL"`
 	} `yaml:"api"`
 	Prometheus struct {
 		Enable       bool   `yaml:"enable"`

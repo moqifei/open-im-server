@@ -38,12 +38,13 @@ import (
 )
 
 type ThirdApi struct {
-	GrafanaUrl string
-	Client     third.ThirdClient
+	GrafanaUrl      string
+	ObjectPublicURL string
+	Client          third.ThirdClient
 }
 
-func NewThirdApi(client third.ThirdClient, grafanaUrl string) ThirdApi {
-	return ThirdApi{Client: client, GrafanaUrl: grafanaUrl}
+func NewThirdApi(client third.ThirdClient, grafanaUrl, objectPublicURL string) ThirdApi {
+	return ThirdApi{Client: client, GrafanaUrl: grafanaUrl, ObjectPublicURL: objectPublicURL}
 }
 
 func (o *ThirdApi) FcmUpdateToken(c *gin.Context) {
@@ -62,7 +63,15 @@ func setURLPrefixOption[A, B, C any](_ func(client C, ctx context.Context, req *
 	}
 }
 
-func setURLPrefix(c *gin.Context, urlPrefix *string) error {
+func setURLPrefix(c *gin.Context, urlPrefix *string, objectPublicURL string) error {
+	if objectPublicURL != "" {
+		u, err := url.Parse(objectPublicURL)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+			return fmt.Errorf("invalid object public URL: %q", objectPublicURL)
+		}
+		*urlPrefix = strings.TrimRight(u.String(), "/") + "/object/"
+		return nil
+	}
 	host := c.GetHeader("X-Request-Api")
 	if host != "" {
 		if strings.HasSuffix(host, "/") {
@@ -95,7 +104,7 @@ func (o *ThirdApi) PartSize(c *gin.Context) {
 
 func (o *ThirdApi) InitiateMultipartUpload(c *gin.Context) {
 	opt := setURLPrefixOption(third.ThirdClient.InitiateMultipartUpload, func(req *third.InitiateMultipartUploadReq) error {
-		return setURLPrefix(c, &req.UrlPrefix)
+		return setURLPrefix(c, &req.UrlPrefix, o.ObjectPublicURL)
 	})
 	a2r.Call(c, third.ThirdClient.InitiateMultipartUpload, o.Client, opt)
 }
@@ -106,7 +115,7 @@ func (o *ThirdApi) AuthSign(c *gin.Context) {
 
 func (o *ThirdApi) CompleteMultipartUpload(c *gin.Context) {
 	opt := setURLPrefixOption(third.ThirdClient.CompleteMultipartUpload, func(req *third.CompleteMultipartUploadReq) error {
-		return setURLPrefix(c, &req.UrlPrefix)
+		return setURLPrefix(c, &req.UrlPrefix, o.ObjectPublicURL)
 	})
 	a2r.Call(c, third.ThirdClient.CompleteMultipartUpload, o.Client, opt)
 }
@@ -121,7 +130,7 @@ func (o *ThirdApi) InitiateFormData(c *gin.Context) {
 
 func (o *ThirdApi) CompleteFormData(c *gin.Context) {
 	opt := setURLPrefixOption(third.ThirdClient.CompleteFormData, func(req *third.CompleteFormDataReq) error {
-		return setURLPrefix(c, &req.UrlPrefix)
+		return setURLPrefix(c, &req.UrlPrefix, o.ObjectPublicURL)
 	})
 	a2r.Call(c, third.ThirdClient.CompleteFormData, o.Client, opt)
 }
@@ -188,7 +197,7 @@ func (o *ThirdApi) UploadObject(c *gin.Context) {
 	}
 	hash := aggregatePartMD5(partMd5s)
 	urlPrefix := ""
-	if err := setURLPrefix(c, &urlPrefix); err != nil {
+	if err := setURLPrefix(c, &urlPrefix, o.ObjectPublicURL); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"errCode": 1006, "errMsg": err.Error(), "data": nil})
 		return
 	}

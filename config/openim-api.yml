@@ -5,6 +5,9 @@ api:
   ports: [ 10002 ]
   # API compression level; 0: default compression, 1: best compression, 2: best speed, -1: no compression
   compressionLevel: 0
+  # Set to this deployment's public IM API domain (e.g. http://openimserver.oa.bx:10002).
+  # Empty keeps request-host behavior for local development.
+  objectPublicURL: ""
 
 
 prometheus:
